@@ -1,47 +1,6 @@
 {
   "entries": [
     {
-      "timestamp": "2026-09-05T09:26:41Z",
-      "criticalReady": true,
-      "providers": {
-        "yfinance": {
-          "ok": true,
-          "rows": 10,
-          "latencyMs": 551.99
-        },
-        "gdelt": {
-          "ok": false,
-          "rows": 0,
-          "latencyMs": 67915.6
-        },
-        "stooq": {
-          "ok": false,
-          "rows": 0,
-          "latencyMs": 0.0
-        },
-        "fred": {
-          "ok": true,
-          "rows": 89,
-          "latencyMs": 630.57
-        },
-        "reddit": {
-          "ok": false,
-          "rows": 0,
-          "latencyMs": 98.16
-        },
-        "tiingo": {
-          "ok": false,
-          "rows": 0,
-          "latencyMs": 0.0
-        },
-        "alphavantage": {
-          "ok": false,
-          "rows": 0,
-          "latencyMs": 0.0
-        }
-      }
-    },
-    {
       "timestamp": "2026-09-06T09:27:07Z",
       "criticalReady": true,
       "providers": {
@@ -3677,6 +3636,47 @@
           "ok": false,
           "rows": 0,
           "latencyMs": 195.19
+        },
+        "tiingo": {
+          "ok": false,
+          "rows": 0,
+          "latencyMs": 0.0
+        },
+        "alphavantage": {
+          "ok": false,
+          "rows": 0,
+          "latencyMs": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-04T09:23:47Z",
+      "criticalReady": true,
+      "providers": {
+        "yfinance": {
+          "ok": true,
+          "rows": 9,
+          "latencyMs": 351.62
+        },
+        "gdelt": {
+          "ok": true,
+          "rows": 8,
+          "latencyMs": 58422.1
+        },
+        "stooq": {
+          "ok": false,
+          "rows": 0,
+          "latencyMs": 0.0
+        },
+        "fred": {
+          "ok": true,
+          "rows": 89,
+          "latencyMs": 1008.24
+        },
+        "reddit": {
+          "ok": false,
+          "rows": 0,
+          "latencyMs": 116.53
         },
         "tiingo": {
           "ok": false,
