@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-06T09:21:07Z",
+  "generatedAt": "2026-12-07T09:25:52Z",
   "probeSymbol": "AAPL",
   "providers": {
     "yfinance": {
       "ok": true,
       "rows": 9,
-      "latencyMs": 881.95,
+      "latencyMs": 571.09,
       "error": ""
     },
     "gdelt": {
       "ok": true,
-      "rows": 8,
-      "latencyMs": 14013.3,
+      "rows": 7,
+      "latencyMs": 31597.19,
       "error": ""
     },
     "stooq": {
@@ -23,8 +23,8 @@
     },
     "fred": {
       "ok": true,
-      "rows": 88,
-      "latencyMs": 238.41,
+      "rows": 87,
+      "latencyMs": 567.81,
       "error": ""
     },
     "reddit": {
@@ -33,7 +33,7 @@
       "blocked": true,
       "error": "r/wallstreetbets: blocked (403) - set REDDIT_CLIENT_ID/SECRET or use ML panel proxy; r/stocks: blocked (403) - set REDDIT_CLIENT_ID/SECRET or use ML panel proxy",
       "skipped": false,
-      "latencyMs": 135.95
+      "latencyMs": 135.23
     },
     "tiingo": {
       "ok": false,
