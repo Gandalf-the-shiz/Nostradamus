@@ -23,6 +23,7 @@ import yfinance as yf
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ARCHIVE = ROOT / "data" / "lab_archive"
 DEFAULT_CONFIG = ROOT / "config" / "zero-token-lab.json"
+DEFAULT_PAPER_LEDGER = ROOT / "data" / "lab" / "paper.json"
 PRICE_COLS = ["open", "high", "low", "close", "volume"]
 SEC_FORMS = {"8-K", "10-K", "10-Q", "6-K", "20-F"}
 
@@ -37,6 +38,10 @@ def latest_completed_session(calendar, now: pd.Timestamp) -> str:
 
 def read_config(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def pending_symbols(latest: dict) -> set[str]:
+    return {symbol for symbols in latest.get("picks", {}).values() for symbol in symbols}
 
 
 def read_table(path: Path) -> pd.DataFrame:
@@ -336,6 +341,8 @@ def main() -> None:
     parser.add_argument("--start", type=date.fromisoformat, help="override price/macro start")
     parser.add_argument("--event-start", type=date.fromisoformat, help="event backfill start (default: last 7 days)")
     parser.add_argument("--stooq-dir", type=Path, help="local extracted, split-adjusted Stooq CSV/TXT bulk directory")
+    parser.add_argument("--paper-ledger", type=Path, default=DEFAULT_PAPER_LEDGER,
+                        help="retain price coverage for this ledger's unsettled picks")
     parser.add_argument("--prices-only", action="store_true")
     args = parser.parse_args()
     config = read_config(args.config)
@@ -346,7 +353,9 @@ def main() -> None:
         parser.error("provide a nonempty list of valid symbols")
     start = (args.start or date.fromisoformat(config["start"])).isoformat()
     event_start = (args.event_start or datetime.now(timezone.utc).date() - timedelta(days=6)).isoformat()
-    print(f"[archive] prices: {refresh_prices(args.archive, symbols, start, args.stooq_dir)} rows refreshed")
+    picks = pending_symbols(read_config(args.paper_ledger).get("latest", {})) if args.paper_ledger.exists() else set()
+    price_symbols = sorted(set(symbols) | picks)
+    print(f"[archive] prices: {refresh_prices(args.archive, price_symbols, start, args.stooq_dir)} rows refreshed")
     if not args.prices_only:
         with requests.Session() as session:
             try:

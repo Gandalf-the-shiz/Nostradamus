@@ -12,9 +12,12 @@ import pandas as pd
 
 from generate_live_predictions import predict_entries
 from intelligence.tradeable_universe import is_tradeable, profile_from_candles
-from lab_archive import DEFAULT_ARCHIVE, DEFAULT_CONFIG, PRICE_COLS, ROOT, latest_completed_session, read_config
+from lab_archive import (
+    DEFAULT_ARCHIVE, DEFAULT_CONFIG, DEFAULT_PAPER_LEDGER, PRICE_COLS, latest_completed_session, pending_symbols,
+    read_config,
+)
 
-DEFAULT_OUTPUT = ROOT / "data" / "lab"
+DEFAULT_OUTPUT = DEFAULT_PAPER_LEDGER.parent
 STARTING_CASH = 20.0
 
 
@@ -26,9 +29,9 @@ def final_session_rows(rows: pd.DataFrame, session: str, calendar) -> pd.DataFra
     return rows.loc[observed >= calendar.session_close(session)]
 
 
-def load_prices(archive: Path, symbols: list[str], session: str, calendar) -> pd.DataFrame:
+def load_prices(archive: Path, symbols: list[str], session: str, calendar, pending: set[str]) -> pd.DataFrame:
     rows = pd.read_parquet(archive / "prices.parquet",
-                           filters=[("date", "<=", session), ("symbol", "in", symbols)])
+                           filters=[("date", "<=", session), ("symbol", "in", sorted(set(symbols) | pending))])
     final = final_session_rows(rows, session, calendar)
     present = set(final.symbol)
     if missing := sorted(set(symbols) - present):
@@ -106,14 +109,15 @@ def run(archive: Path, output: Path, config: dict, now: pd.Timestamp, session: s
     commission, slippage = config["commission_bps"], config["slippage_bps"]
     if min(commission, slippage) < 0 or commission + slippage >= 10000:
         raise ValueError("Invalid per-side transaction costs")
-    bars = load_prices(archive, config["symbols"], session, calendar)
+    symbols = config["symbols"]
+    bars = load_prices(archive, symbols, session, calendar, pending_symbols(previous or {}))
     # Only already-published signals can settle. No backfilled orders for missed runs.
     if previous:
         settlement_session = calendar.next_session(previous["session"]).date().isoformat()
         settled = settle(previous, final_session_rows(bars, settlement_session, calendar), calendar, state["equity"])
         state["ledger"].append(settled)
         state["equity"] = {agent: row["equity"] for agent, row in settled["agents"].items()}
-    forecasts, picks = make_forecasts(bars, session)
+    forecasts, picks = make_forecasts(bars[bars.symbol.isin(symbols)], session)
     state["latest"] = {
         "session": session, "generated_at": now.isoformat(), "predictions": forecasts, "picks": picks,
         "cost_bps": commission + slippage, "model": "predictor-v3", "overlays": "zero_imputed",
