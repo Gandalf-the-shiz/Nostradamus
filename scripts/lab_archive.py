@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 import io
 import json
 import os
@@ -11,6 +12,7 @@ from pathlib import Path
 import re
 import time
 from urllib.parse import quote
+from xml.etree import ElementTree
 
 import pandas as pd
 import requests
@@ -91,7 +93,7 @@ def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Pat
         for i in range(0, len(group), 40):
             batch = group[i:i + 40]
             raw = yf.download(batch, start=first, auto_adjust=True, group_by="ticker",
-                              threads=min(4, len(batch)), progress=False, timeout=20)
+                              threads=False, progress=False, timeout=20)
             for sym in batch:
                 source = raw[sym] if isinstance(raw.columns, pd.MultiIndex) and sym in raw.columns.get_level_values(0) else (
                     raw if not isinstance(raw.columns, pd.MultiIndex) and len(batch) == 1 else pd.DataFrame()
@@ -208,6 +210,31 @@ def fetch_gdelt(query: str, start: str, session: requests.Session) -> list[dict]
     return rows
 
 
+def rss_rows(body: bytes, start: str) -> list[dict]:
+    rows = []
+    for item in ElementTree.fromstring(body).findall("./channel/item"):
+        url = item.findtext("link")
+        try:
+            published = parsedate_to_datetime(item.findtext("pubDate") or "")
+        except (ValueError, TypeError, OverflowError):
+            continue
+        if not url or published.tzinfo is None or published.date().isoformat() < start:
+            continue
+        rows.append({
+            "source": "yahoo_rss", "id": url, "symbol": "", "form": "", "title": item.findtext("title") or "",
+            "url": url, "published_at": published.astimezone(timezone.utc).isoformat(), "source_seen_at": None,
+        })
+    return rows
+
+
+def fetch_rss(symbols: list[str], start: str, session: requests.Session) -> list[dict]:
+    # Current RSS only; GDELT supplies broader observed-at history.
+    response = session.get("https://feeds.finance.yahoo.com/rss/2.0/headline",
+                           params={"s": ",".join(symbols[:20]), "region": "US", "lang": "en-US"}, timeout=20)
+    response.raise_for_status()
+    return rss_rows(response.content, start)
+
+
 def refresh_events(root: Path, config: dict, symbols: list[str], start: str, sec_ua: str,
                    session: requests.Session) -> None:
     path = root / "events.parquet"
@@ -219,10 +246,12 @@ def refresh_events(root: Path, config: dict, symbols: list[str], start: str, sec
         print("[archive] SEC skipped: set SEC_USER_AGENT to name/organization and contact email")
     if config.get("gdelt_query"):
         providers.append(("gdelt", lambda: fetch_gdelt(config["gdelt_query"], start, session)))
+    if config.get("rss_news"):
+        providers.append(("yahoo_rss", lambda: fetch_rss(symbols, start, session)))
     for name, fetch in providers:
         try:
             rows = pd.DataFrame(fetch())
-        except (requests.RequestException, ValueError) as exc:
+        except (requests.RequestException, ValueError, ElementTree.ParseError) as exc:
             print(f"[archive] {name} unavailable ({type(exc).__name__}); kept existing rows")
             continue
         if rows.empty:

@@ -27,6 +27,8 @@ config/megamind.json
 config/megamind.secrets.json
 config/secrets.json
 /data/lab_archive/
+/.venv-lab/
+/journal/.replay.lock
 config/cloudflare.json
 data/cloudflare/*.json
 !data/cloudflare/.gitkeep

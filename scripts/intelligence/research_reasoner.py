@@ -9,7 +9,7 @@ Providers (first match wins):
   3. Google Gemini (GOOGLE_API_KEY / NOSTRADAMUS_GOOGLE_API_KEY)
   4. Rule-based fallback in research_controller.hypothesize_rules
 
-LLM is default-off: unset env is disabled unless RESEARCH_LLM_ENABLED=1 is set.
+Hosted LLMs require TD_ENABLE_HOSTED_LLM=1 and RESEARCH_LLM_ENABLED=1.
 RESEARCH_LLM_DISABLED=1 still forces off (legacy).
 """
 from __future__ import annotations
@@ -23,6 +23,8 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
+from npu_llm import hosted_llm_enabled
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -130,9 +132,8 @@ def _append_jsonl(path: Path, row: dict) -> None:
 
 
 def llm_disabled() -> bool:
-    # Default-off: no paid LLM calls unless RESEARCH_LLM_ENABLED=1 is set explicitly.
     disabled = (os.getenv("RESEARCH_LLM_DISABLED") or "").strip().lower()
-    if disabled in ("1", "true", "yes", "on"):
+    if not hosted_llm_enabled() or disabled in ("1", "true", "yes", "on"):
         return True
     enabled = (os.getenv("RESEARCH_LLM_ENABLED") or "").strip().lower()
     return enabled not in ("1", "true", "yes", "on")

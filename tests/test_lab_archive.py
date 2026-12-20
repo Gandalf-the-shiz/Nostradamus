@@ -1,6 +1,6 @@
 import pandas as pd
 
-from lab_archive import gdelt_rows, import_stooq, merge_table, read_table, sec_rows
+from lab_archive import gdelt_rows, import_stooq, merge_table, read_table, rss_rows, sec_rows
 
 
 def test_archive_is_incremental_and_imports_local_stooq(tmp_path):
@@ -28,3 +28,12 @@ def test_sec_uses_acceptance_and_gdelt_does_not_invent_publication():
     gdelt = gdelt_rows([{"seendate": "20240301T211500Z", "url": "https://example.com"}])
     assert gdelt[0]["published_at"] is None
     assert gdelt[0]["source_seen_at"] == "2024-03-01T21:15:00+00:00"
+
+
+def test_rss_uses_publisher_timestamp_and_discards_undated_items():
+    rows = rss_rows(b"""<rss><channel>
+        <item><link>https://example.com/1</link><pubDate>Fri, 01 Mar 2024 16:15:00 -0500</pubDate></item>
+        <item><link>https://example.com/2</link></item>
+        </channel></rss>""", "2024-03-01")
+    assert len(rows) == 1
+    assert rows[0]["published_at"] == "2024-03-01T21:15:00+00:00"

@@ -1,0 +1,67 @@
+name: Zero-token paper lab
+
+on:
+  schedule:
+    - cron: "35 22 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zero-token-lab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      OMP_NUM_THREADS: "1"
+      TD_ENABLE_AI_AUTOMATION: "0"
+      TD_ENABLE_HOSTED_LLM: "0"
+      RESEARCH_LLM_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            config
+            scripts
+            models/v3/predictor
+            data/lab
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: scripts/requirements-lab.txt
+      - uses: actions/cache@v4
+        id: predictor
+        with:
+          path: models/v3/predictor
+          key: predictor-v3-${{ hashFiles('models/v3/predictor/**') }}
+      - name: Materialize only Predictor v3
+        if: steps.predictor.outputs.cache-hit != 'true'
+        run: git lfs pull --include="models/v3/predictor/**" --exclude=""
+      - uses: actions/cache@v4
+        with:
+          path: data/lab_archive
+          key: lab-archive-v1-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: lab-archive-v1-${{ runner.os }}-
+      - name: Install CPU-only lab dependencies
+        run: python -m pip install -r scripts/requirements-lab.txt
+      - name: Refresh incremental archive
+        env:
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+        run: python scripts/lab_archive.py
+      - name: Run deterministic paper agents
+        run: python scripts/lab_daily.py
+      - name: Publish paper ledger
+        run: |
+          git add -- data/lab/paper.json
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore(lab): update zero-token paper ledger"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          fi

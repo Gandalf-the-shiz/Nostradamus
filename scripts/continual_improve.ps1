@@ -32,7 +32,9 @@ while ($true) {
     & $Python "scripts\intelligence\brain.py" 2>&1 | ForEach-Object { Log "  $_" }
     & $Python "scripts\intelligence\trader_arena.py" --pulse --version active 2>&1 | ForEach-Object { Log "  $_" }
     & $Python "scripts\intelligence\trader_arena.py" --harvest-evolve 2>&1 | ForEach-Object { Log "  $_" }
-    & $Python "scripts\intelligence\megamind.py" --tick 2>&1 | ForEach-Object { Log "  $_" }
+    if ($env:TD_ENABLE_AI_AUTOMATION -eq "1") {
+        & $Python "scripts\intelligence\megamind.py" --tick 2>&1 | ForEach-Object { Log "  $_" }
+    }
     & $Python "scripts\generate_trade_signals.py" 2>&1 | ForEach-Object { Log "  $_" }
     & $Python "scripts\intelligence\forward_score.py" 2>&1 | ForEach-Object { Log "  $_" }
     Log "[improve] cycle done; sleeping ${IntervalHours}h"

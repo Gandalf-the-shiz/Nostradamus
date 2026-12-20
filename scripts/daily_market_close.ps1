@@ -53,7 +53,9 @@ Step "Sentiment feed (news+reddit gossip)" "scripts\fetch_sentiment_feed.py"
 Step "Alpha engine (market-neutral book)" "scripts\intelligence\alpha\engine.py"
 Step "Fleet — crew walks forward (paper)" "scripts\intelligence\fleet\run.py"
 Step "Fleet prune (20d kill loop)" "scripts\intelligence\fleet\prune.py"
-Step "Alpaca paper rebalance" "scripts\intelligence\alpha\alpaca_executor.py" @("--execute")
+if ($env:TD_EXECUTE_ALPACA_PAPER -eq "1") {
+    Step "Alpaca paper rebalance" "scripts\intelligence\alpha\alpaca_executor.py" @("--execute")
+}
 Step "NPU status" "scripts\npu_runtime.py"
 Step "Congress trades" "scripts\fetch-congress-trades.py"
 $insLimit = if ($env:INSIDER_FETCH_LIMIT) { $env:INSIDER_FETCH_LIMIT } else { "80" }
@@ -71,7 +73,9 @@ Step "Champion sync" "scripts\intelligence\champion_sync.py"
 Step "Arena consolidate" "scripts\intelligence\trader_arena.py" @("--consolidate")
 Step "Investor Arena pulse (active)" "scripts\intelligence\trader_arena.py" @("--migrate", "--pulse", "--version", "active", "--traders", "100")
 Step "Arena harvest+evolve" "scripts\intelligence\trader_arena.py" @("--harvest-evolve")
-Step "Treasure Droid (captain) tick" "scripts\intelligence\megamind.py" @("--tick")
+if ($env:TD_ENABLE_AI_AUTOMATION -eq "1") {
+    Step "Treasure Droid (captain) tick" "scripts\intelligence\megamind.py" @("--tick")
+}
 # Helios: captain allocates only. Auto-approve stays off (config + code default).
 Step "Intelligence brain" "scripts\intelligence\brain.py"
 Step "Trade manifests" "scripts\generate_trade_signals.py"
