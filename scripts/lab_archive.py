@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -83,25 +84,42 @@ def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Pat
             local = local.loc[local.pop("_merge") == "left_only"]
         merge_table(path, local, ["symbol", "date"])
     yahoo = old[old.source == "yfinance"] if not old.empty else old
-    latest = yahoo.groupby("symbol").date.max().to_dict() if not yahoo.empty else {}
+    priors = dict(tuple(yahoo.groupby("symbol"))) if not yahoo.empty else {}
     by_start = defaultdict(list)
     for sym in symbols:
-        first = date.fromisoformat(latest[sym]) - timedelta(days=7) if sym in latest else date.fromisoformat(start)
+        first = date.fromisoformat(priors[sym].date.max()) - timedelta(days=7) if sym in priors else date.fromisoformat(start)
         by_start[max(first.isoformat(), start)].append(sym)
+
+    def download(batch: list[str], first: str) -> dict[str, pd.DataFrame]:
+        raw = yf.download(batch, start=first, auto_adjust=True, group_by="ticker",
+                          threads=False, progress=False, timeout=20)
+        rows = {}
+        for sym in batch:
+            if isinstance(raw.columns, pd.MultiIndex):
+                source = raw[sym] if sym in raw.columns.get_level_values(0) else pd.DataFrame()
+            else:
+                source = raw if len(batch) == 1 else pd.DataFrame()
+            rows[sym] = clean_prices(source, sym, "yfinance")
+        return rows
+
     parts = []
     for first, group in by_start.items():
         for i in range(0, len(group), 40):
-            batch = group[i:i + 40]
-            raw = yf.download(batch, start=first, auto_adjust=True, group_by="ticker",
-                              threads=False, progress=False, timeout=20)
-            for sym in batch:
-                source = raw[sym] if isinstance(raw.columns, pd.MultiIndex) and sym in raw.columns.get_level_values(0) else (
-                    raw if not isinstance(raw.columns, pd.MultiIndex) and len(batch) == 1 else pd.DataFrame()
-                )
-                if not source.empty:
-                    rows = clean_prices(source, sym, "yfinance")
-                    if not rows.empty:
-                        parts.append(rows)
+            for sym, rows in download(group[i:i + 40], first).items():
+                if rows.empty:
+                    continue
+                if (prior := priors.get(sym)) is not None:
+                    overlap = prior[["date", "close"]].merge(rows[["date", "close"]], on="date")
+                    changed = any(not math.isclose(a, b, rel_tol=1e-5)
+                                  for a, b in zip(overlap.close_x, overlap.close_y))
+                    if changed:
+                        rebuild_from = min(first, prior.date.min())
+                        if rebuild_from < first:
+                            rows = download([sym], rebuild_from)[sym]
+                        if not set(prior.date).issubset(rows.date):
+                            print(f"[archive] {sym}: incomplete adjusted-history rebuild; kept existing rows")
+                            continue
+                parts.append(rows)
     if not parts and not path.exists():
         raise RuntimeError("No price rows obtained from the selected sources")
     return merge_table(path, pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(), ["symbol", "date"])
