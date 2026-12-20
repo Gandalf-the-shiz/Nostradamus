@@ -34,6 +34,14 @@ def read_table(path: Path) -> pd.DataFrame:
     return pd.read_parquet(path) if path.exists() else pd.DataFrame()
 
 
+def save_starts(path: Path, starts: dict, previous: dict) -> None:
+    if starts == previous:
+        return
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(starts, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
 def merge_table(path: Path, rows: pd.DataFrame, keys: list[str]) -> int:
     if rows.empty:
         return 0
@@ -85,10 +93,15 @@ def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Pat
         merge_table(path, local, ["symbol", "date"])
     yahoo = old[old.source == "yfinance"] if not old.empty else old
     priors = dict(tuple(yahoo.groupby("symbol"))) if not yahoo.empty else {}
+    starts_path = root / "price-starts.json"
+    old_starts = read_config(starts_path) if starts_path.exists() else {}
+    starts = old_starts.copy()
     by_start = defaultdict(list)
     for sym in symbols:
-        first = date.fromisoformat(priors[sym].date.max()) - timedelta(days=7) if sym in priors else date.fromisoformat(start)
-        by_start[max(first.isoformat(), start)].append(sym)
+        first = start
+        if (prior := priors.get(sym)) is not None and start >= old_starts.get(sym, prior.date.min()):
+            first = max(start, (date.fromisoformat(prior.date.max()) - timedelta(days=7)).isoformat())
+        by_start[first].append(sym)
 
     def download(batch: list[str], first: str) -> dict[str, pd.DataFrame]:
         raw = yf.download(batch, start=first, auto_adjust=True, group_by="ticker",
@@ -120,19 +133,28 @@ def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Pat
                             print(f"[archive] {sym}: incomplete adjusted-history rebuild; kept existing rows")
                             continue
                 parts.append(rows)
+                if first == start:
+                    starts[sym] = min(start, old_starts.get(sym, start))
     if not parts and not path.exists():
         raise RuntimeError("No price rows obtained from the selected sources")
-    return merge_table(path, pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(), ["symbol", "date"])
+    count = merge_table(path, pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(), ["symbol", "date"])
+    save_starts(starts_path, starts, old_starts)
+    return count
 
 
 def refresh_macro(root: Path, series: list[str], start: str, session: requests.Session) -> int:
     as_of = datetime.now(timezone.utc).isoformat()
     path = root / "macro.parquet"
     old = read_table(path)
+    starts_path = root / "macro-starts.json"
+    old_starts = read_config(starts_path) if starts_path.exists() else {}
+    starts = old_starts.copy()
     parts = []
     for sid in series:
         prior = old[old.series == sid] if not old.empty else old
-        first = start if prior.empty else max(start, (date.fromisoformat(prior.date.max()) - timedelta(days=90)).isoformat())
+        first = start
+        if not prior.empty and start >= old_starts.get(sid, prior.date.min()):
+            first = max(start, (date.fromisoformat(prior.date.max()) - timedelta(days=90)).isoformat())
         response = session.get("https://fred.stlouisfed.org/graph/fredgraph.csv", params={"id": sid, "cosd": first}, timeout=25)
         response.raise_for_status()
         frame = pd.read_csv(io.StringIO(response.text))
@@ -143,8 +165,13 @@ def refresh_macro(root: Path, series: list[str], start: str, session: requests.S
             recent = prior.sort_values("available_at").drop_duplicates("date", keep="last")
             frame = frame.loc[(frame.value != frame.date.map(recent.set_index("date").value))]
         parts.append(frame.assign(series=sid, available_at=as_of, source="fred"))
-    return merge_table(path, pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(),
-                       ["series", "date", "available_at"])
+        if first == start:
+            starts[sid] = min(start, old_starts.get(sid, start))
+    count = merge_table(path, pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(),
+                        ["series", "date", "available_at"])
+    if path.exists():
+        save_starts(starts_path, starts, old_starts)
+    return count
 
 
 def sec_rows(data: dict, symbol: str, cik: int, start: str) -> list[dict]:
