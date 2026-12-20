@@ -120,7 +120,11 @@ def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Pat
         observed = pd.Timestamp.now(tz="UTC")
         local = finalized(import_stooq(stooq_folder, symbols, start), observed)
         if not old.empty and not local.empty:
-            local = local.merge(old[["symbol", "date"]], on=["symbol", "date"], how="left", indicator=True)
+            protected = old.source != "stooq"
+            if "observed_at" in old:
+                protected |= old.observed_at.notna()
+            local = local.merge(old.loc[protected, ["symbol", "date"]], on=["symbol", "date"],
+                                how="left", indicator=True)
             local = local.loc[local.pop("_merge") == "left_only"]
         merge_table(path, local, ["symbol", "date"])
     yahoo = old[old.source == "yfinance"] if not old.empty else old
