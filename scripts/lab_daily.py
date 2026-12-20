@@ -13,8 +13,8 @@ import pandas as pd
 from generate_live_predictions import predict_entries
 from intelligence.tradeable_universe import is_tradeable, profile_from_candles
 from lab_archive import (
-    DEFAULT_ARCHIVE, DEFAULT_CONFIG, DEFAULT_PAPER_LEDGER, PRICE_COLS, latest_completed_session, pending_symbols,
-    read_config,
+    DEFAULT_ARCHIVE, DEFAULT_CONFIG, DEFAULT_PAPER_LEDGER, PRICE_COLS, latest_completed_session, normalize_symbols,
+    pending_symbols, read_config,
 )
 
 DEFAULT_OUTPUT = DEFAULT_PAPER_LEDGER.parent
@@ -72,7 +72,8 @@ def settle(latest: dict, rows: pd.DataFrame, calendar, equity: dict) -> dict:
     marks = rows[rows.date == next_session].set_index("symbol")
     cost = latest["cost_bps"] / 10000
     agents = {}
-    for agent, symbols in latest["picks"].items():
+    for agent, picks in latest["picks"].items():
+        symbols = normalize_symbols(picks)
         if missing := sorted(set(symbols) - set(marks.index)):
             raise ValueError(f"Missing exact next-session marks ({next_session}): {', '.join(missing)}")
         per_symbol = {}
@@ -109,7 +110,7 @@ def run(archive: Path, output: Path, config: dict, now: pd.Timestamp, session: s
     commission, slippage = config["commission_bps"], config["slippage_bps"]
     if min(commission, slippage) < 0 or commission + slippage >= 10000:
         raise ValueError("Invalid per-side transaction costs")
-    symbols = config["symbols"]
+    symbols = normalize_symbols(config["symbols"])
     bars = load_prices(archive, symbols, session, calendar, pending_symbols(previous or {}))
     # Only already-published signals can settle. No backfilled orders for missed runs.
     if previous:

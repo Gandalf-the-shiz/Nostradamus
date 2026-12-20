@@ -19,7 +19,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from lab_archive import DEFAULT_ARCHIVE, DEFAULT_CONFIG, ROOT, read_config
+from lab_archive import DEFAULT_ARCHIVE, DEFAULT_CONFIG, ROOT, normalize_symbol, normalize_symbols, read_config
 
 DEFAULT_JOURNAL = ROOT / "journal"
 NORMAL = NormalDist()
@@ -44,7 +44,7 @@ def expand_variants(specs: list[dict]) -> dict[str, dict]:
                 if variant["lookback"] < 2 or variant["top"] < 1:
                     raise ValueError("lookback must be >= 2 and top must be >= 1")
             elif strategy == "buy_hold":
-                variant = {"strategy": strategy, "symbol": raw.pop("symbol", "SPY").upper()}
+                variant = {"strategy": strategy, "symbol": normalize_symbol(raw.pop("symbol", "SPY"))}
             elif strategy == "cash":
                 variant = {"strategy": strategy}
             else:
@@ -262,6 +262,7 @@ def run(archive: Path, journal: Path, config: dict, vault: str | None = None) ->
     context = {key: config[key] for key in ("symbols", "train_sessions", "test_sessions", "purge_sessions",
                                              "embargo_sessions", "commission_bps", "slippage_bps",
                                              "min_net_sharpe", "min_dsr")}
+    context["symbols"] = normalize_symbols(context["symbols"])
     commission, slippage = context["commission_bps"], context["slippage_bps"]
     if min(commission, slippage) < 0:
         raise ValueError("Commission and slippage must be non-negative")

@@ -40,8 +40,16 @@ def read_config(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def normalize_symbol(symbol: str) -> str:
+    return symbol.strip().upper().replace(".", "-")
+
+
+def normalize_symbols(symbols) -> list[str]:
+    return list(dict.fromkeys(key for symbol in symbols if (key := normalize_symbol(symbol))))
+
+
 def pending_symbols(latest: dict) -> set[str]:
-    return {symbol for symbols in latest.get("picks", {}).values() for symbol in symbols}
+    return set(normalize_symbols(symbol for symbols in latest.get("picks", {}).values() for symbol in symbols))
 
 
 def read_table(path: Path) -> pd.DataFrame:
@@ -80,10 +88,11 @@ def clean_prices(frame: pd.DataFrame, symbol: str, source: str) -> pd.DataFrame:
 
 
 def import_stooq(folder: Path, symbols: list[str], start: str) -> pd.DataFrame:
-    paths = {p.stem.upper(): p for p in folder.rglob("*") if p.suffix.lower() in {".csv", ".txt"}}
+    paths = {normalize_symbol(p.stem.upper().removesuffix(".US")): p
+             for p in folder.rglob("*") if p.suffix.lower() in {".csv", ".txt"}}
     parts = []
-    for sym in symbols:
-        path = paths.get(f"{sym}.US") or paths.get(sym)
+    for sym in normalize_symbols(symbols):
+        path = paths.get(sym)
         if path is None:
             continue
         raw = pd.read_csv(path)
@@ -97,6 +106,7 @@ def import_stooq(folder: Path, symbols: list[str], start: str) -> pd.DataFrame:
 
 
 def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Path | None) -> int:
+    symbols = normalize_symbols(symbols)
     path = root / "prices.parquet"
     old = read_table(path)
     calendar = xcals.get_calendar("XNYS")
@@ -224,7 +234,7 @@ def fetch_sec(symbols: list[str], start: str, ua: str, session: requests.Session
         return r.json()
 
     companies = get("https://www.sec.gov/files/company_tickers.json")
-    ciks = {item["ticker"].replace(".", "-"): int(item["cik_str"]) for item in companies.values()}
+    ciks = {normalize_symbol(item["ticker"]): int(item["cik_str"]) for item in companies.values()}
     rows = []
     for sym in symbols:
         if sym not in ciks:
@@ -346,9 +356,7 @@ def main() -> None:
     parser.add_argument("--prices-only", action="store_true")
     args = parser.parse_args()
     config = read_config(args.config)
-    symbols = sorted({s.strip().upper().replace(".", "-") for s in (
-        args.symbols.split(",") if args.symbols else config["symbols"]
-    ) if s.strip()})
+    symbols = sorted(normalize_symbols(args.symbols.split(",") if args.symbols else config["symbols"]))
     if not symbols or any(not re.fullmatch(r"[A-Z0-9^-]{1,15}", s) for s in symbols):
         parser.error("provide a nonempty list of valid symbols")
     start = (args.start or date.fromisoformat(config["start"])).isoformat()
