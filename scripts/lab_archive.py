@@ -88,11 +88,16 @@ def clean_prices(frame: pd.DataFrame, symbol: str, source: str) -> pd.DataFrame:
 
 
 def import_stooq(folder: Path, symbols: list[str], start: str) -> pd.DataFrame:
-    paths = {normalize_symbol(p.stem.upper().removesuffix(".US")): p
-             for p in folder.rglob("*") if p.suffix.lower() in {".csv", ".txt"}}
+    us_paths, bare_paths = {}, {}
+    for path in sorted(folder.rglob("*")):
+        if path.suffix.lower() not in {".csv", ".txt"}:
+            continue
+        stem = path.stem.upper()
+        paths = us_paths if stem.endswith(".US") else bare_paths
+        paths.setdefault(normalize_symbol(stem.removesuffix(".US")), path)
     parts = []
     for sym in normalize_symbols(symbols):
-        path = paths.get(sym)
+        path = us_paths.get(sym) or bare_paths.get(sym)
         if path is None:
             continue
         raw = pd.read_csv(path)

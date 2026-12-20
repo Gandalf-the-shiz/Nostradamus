@@ -16,6 +16,17 @@ def test_archive_is_incremental_and_imports_local_stooq(tmp_path):
     assert read_table(dest).close.tolist() == [12]
 
 
+def test_stooq_us_file_wins_even_when_bare_file_is_encountered_last(tmp_path, monkeypatch):
+    us = tmp_path / "brk.b.us.txt"
+    bare = tmp_path / "brk-b.csv"
+    header = "Date,Open,High,Low,Close,Volume\n"
+    us.write_text(header + "20240102,10,12,9,11,50\n20240103,11,13,10,12,55\n")
+    bare.write_text(header + "20240103,21,23,20,22,55\n")
+    monkeypatch.setattr(type(tmp_path), "rglob", lambda self, pattern: iter([us, bare]))
+    prices = import_stooq(tmp_path, ["BRK.B"], "2024-01-01")
+    assert prices.close.tolist() == [11, 12]
+
+
 def test_sec_uses_acceptance_and_gdelt_does_not_invent_publication():
     edgar = sec_rows(
         {"acceptanceDateTime": ["2024-03-01T21:15:00Z", ""], "form": ["8-K", "8-K"],
