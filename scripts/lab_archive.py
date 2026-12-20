@@ -15,6 +15,7 @@ import time
 from urllib.parse import quote
 from xml.etree import ElementTree
 
+import exchange_calendars as xcals
 import pandas as pd
 import requests
 import yfinance as yf
@@ -24,6 +25,14 @@ DEFAULT_ARCHIVE = ROOT / "data" / "lab_archive"
 DEFAULT_CONFIG = ROOT / "config" / "zero-token-lab.json"
 PRICE_COLS = ["open", "high", "low", "close", "volume"]
 SEC_FORMS = {"8-K", "10-K", "10-Q", "6-K", "20-F"}
+
+
+def latest_completed_session(calendar, now: pd.Timestamp) -> str:
+    local_date = now.tz_convert("America/New_York").date().isoformat()
+    session = calendar.date_to_session(local_date, direction="previous")
+    if calendar.session_close(session) > now:
+        session = calendar.previous_session(session)
+    return session.date().isoformat()
 
 
 def read_config(path: Path) -> dict:
@@ -85,8 +94,16 @@ def import_stooq(folder: Path, symbols: list[str], start: str) -> pd.DataFrame:
 def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Path | None) -> int:
     path = root / "prices.parquet"
     old = read_table(path)
+    calendar = xcals.get_calendar("XNYS")
+
+    def finalized(rows: pd.DataFrame, observed: pd.Timestamp) -> pd.DataFrame:
+        if rows.empty:
+            return rows
+        return rows.loc[rows.date <= latest_completed_session(calendar, observed)].assign(observed_at=observed.isoformat())
+
     if stooq_folder is not None:
-        local = import_stooq(stooq_folder, symbols, start)
+        observed = pd.Timestamp.now(tz="UTC")
+        local = finalized(import_stooq(stooq_folder, symbols, start), observed)
         if not old.empty and not local.empty:
             local = local.merge(old[["symbol", "date"]], on=["symbol", "date"], how="left", indicator=True)
             local = local.loc[local.pop("_merge") == "left_only"]
@@ -104,6 +121,7 @@ def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Pat
         by_start[first].append(sym)
 
     def download(batch: list[str], first: str) -> dict[str, pd.DataFrame]:
+        observed = pd.Timestamp.now(tz="UTC")
         raw = yf.download(batch, start=first, auto_adjust=True, group_by="ticker",
                           threads=False, progress=False, timeout=20)
         rows = {}
@@ -112,7 +130,7 @@ def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Pat
                 source = raw[sym] if sym in raw.columns.get_level_values(0) else pd.DataFrame()
             else:
                 source = raw if len(batch) == 1 else pd.DataFrame()
-            rows[sym] = clean_prices(source, sym, "yfinance")
+            rows[sym] = finalized(clean_prices(source, sym, "yfinance"), observed)
         return rows
 
     parts = []

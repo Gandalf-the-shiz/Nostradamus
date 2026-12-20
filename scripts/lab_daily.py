@@ -12,27 +12,28 @@ import pandas as pd
 
 from generate_live_predictions import predict_entries
 from intelligence.tradeable_universe import is_tradeable, profile_from_candles
-from lab_archive import DEFAULT_ARCHIVE, DEFAULT_CONFIG, PRICE_COLS, ROOT, read_config
+from lab_archive import DEFAULT_ARCHIVE, DEFAULT_CONFIG, PRICE_COLS, ROOT, latest_completed_session, read_config
 
 DEFAULT_OUTPUT = ROOT / "data" / "lab"
 STARTING_CASH = 20.0
 
 
-def latest_completed_session(calendar, now: pd.Timestamp) -> str:
-    local_date = now.tz_convert("America/New_York").date().isoformat()
-    session = calendar.date_to_session(local_date, direction="previous")
-    if calendar.session_close(session) >= now:
-        session = calendar.previous_session(session)
-    return session.date().isoformat()
+def final_session_rows(rows: pd.DataFrame, session: str, calendar) -> pd.DataFrame:
+    rows = rows[rows.date == session]
+    if "observed_at" not in rows:
+        return rows.iloc[:0]
+    observed = pd.to_datetime(rows.observed_at, utc=True, format="ISO8601", errors="coerce")
+    return rows.loc[observed >= calendar.session_close(session)]
 
 
-def load_prices(archive: Path, symbols: list[str], session: str) -> pd.DataFrame:
-    rows = pd.read_parquet(archive / "prices.parquet", columns=["date", "symbol", *PRICE_COLS],
+def load_prices(archive: Path, symbols: list[str], session: str, calendar) -> pd.DataFrame:
+    rows = pd.read_parquet(archive / "prices.parquet",
                            filters=[("date", "<=", session), ("symbol", "in", symbols)])
-    present = set(rows.loc[rows.date == session, "symbol"])
+    final = final_session_rows(rows, session, calendar)
+    present = set(final.symbol)
     if missing := sorted(set(symbols) - present):
-        raise ValueError(f"No complete bars for {session}: {', '.join(missing)}")
-    return rows
+        raise ValueError(f"No complete bars for {session}: {', '.join(missing)}; refresh after market close")
+    return pd.concat([rows[rows.date < session], final], ignore_index=True)
 
 
 def make_forecasts(rows: pd.DataFrame, session: str) -> tuple[list[dict], dict[str, list[str]]]:
@@ -105,10 +106,11 @@ def run(archive: Path, output: Path, config: dict, now: pd.Timestamp, session: s
     commission, slippage = config["commission_bps"], config["slippage_bps"]
     if min(commission, slippage) < 0 or commission + slippage >= 10000:
         raise ValueError("Invalid per-side transaction costs")
-    bars = load_prices(archive, config["symbols"], session)
+    bars = load_prices(archive, config["symbols"], session, calendar)
     # Only already-published signals can settle. No backfilled orders for missed runs.
     if previous:
-        settled = settle(previous, bars, calendar, state["equity"])
+        settlement_session = calendar.next_session(previous["session"]).date().isoformat()
+        settled = settle(previous, final_session_rows(bars, settlement_session, calendar), calendar, state["equity"])
         state["ledger"].append(settled)
         state["equity"] = {agent: row["equity"] for agent, row in settled["agents"].items()}
     forecasts, picks = make_forecasts(bars, session)
