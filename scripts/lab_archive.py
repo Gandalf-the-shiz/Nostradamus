@@ -110,6 +110,11 @@ def import_stooq(folder: Path, symbols: list[str], start: str) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
 
+def adjustment_changed(prior: pd.DataFrame, rows: pd.DataFrame) -> bool:
+    overlap = prior[["date", "close"]].merge(rows[["date", "close"]], on="date")
+    return any(not math.isclose(a, b, rel_tol=1e-5) for a, b in zip(overlap.close_x, overlap.close_y))
+
+
 def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Path | None) -> int:
     symbols = normalize_symbols(symbols)
     path = root / "prices.parquet"
@@ -125,12 +130,24 @@ def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Pat
         observed = pd.Timestamp.now(tz="UTC")
         local = finalized(import_stooq(stooq_folder, symbols, start), observed)
         if not old.empty and not local.empty:
-            protected = old.source != "stooq"
-            if "observed_at" in old:
-                protected |= old.observed_at.notna()
-            local = local.merge(old.loc[protected, ["symbol", "date"]], on=["symbol", "date"],
-                                how="left", indicator=True)
-            local = local.loc[local.pop("_merge") == "left_only"]
+            existing = dict(tuple(old.groupby("symbol")))
+            imports = []
+            for sym, rows in local.groupby("symbol"):
+                if (prior := existing.get(sym)) is not None:
+                    stooq = prior[prior.source == "stooq"]
+                    protected = prior.source != "stooq"
+                    if adjustment_changed(stooq, rows):
+                        rebuild_from = min(start, stooq.date.min())
+                        if rebuild_from < start:
+                            rows = finalized(import_stooq(stooq_folder, [sym], rebuild_from), observed)
+                        if not set(stooq.date).issubset(rows.date):
+                            print(f"[archive] {sym}: incomplete adjusted Stooq rebuild; kept existing rows")
+                            continue
+                    elif "observed_at" in prior:
+                        protected |= prior.observed_at.notna()
+                    rows = rows.loc[~rows.date.isin(prior.loc[protected, "date"])]
+                imports.append(rows)
+            local = pd.concat(imports, ignore_index=True) if imports else pd.DataFrame()
         merge_table(path, local, ["symbol", "date"])
     yahoo = old[old.source == "yfinance"] if not old.empty else old
     priors = dict(tuple(yahoo.groupby("symbol"))) if not yahoo.empty else {}
@@ -164,10 +181,7 @@ def refresh_prices(root: Path, symbols: list[str], start: str, stooq_folder: Pat
                 if rows.empty:
                     continue
                 if (prior := priors.get(sym)) is not None:
-                    overlap = prior[["date", "close"]].merge(rows[["date", "close"]], on="date")
-                    changed = any(not math.isclose(a, b, rel_tol=1e-5)
-                                  for a, b in zip(overlap.close_x, overlap.close_y))
-                    if changed:
+                    if adjustment_changed(prior, rows):
                         rebuild_from = min(first, prior.date.min())
                         if rebuild_from < first:
                             rows = download([sym], rebuild_from)[sym]
