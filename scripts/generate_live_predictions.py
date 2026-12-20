@@ -48,6 +48,8 @@ def _load_models(feature_cols: list[str]):
 
 
 def main() -> int:
+    if sys.version_info < (3, 11):
+        raise SystemExit("Predictor v3 requires Python 3.11 or newer.")
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=int(os.getenv("LIVE_PREDICT_LIMIT", "2500")), help="max tickers to score")
     args = ap.parse_args()
