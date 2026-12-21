@@ -1,0 +1,21 @@
+{
+  "symbols": ["SPY", "IWM", "AAPL", "MSFT", "AMZN", "NVDA", "META", "JPM", "XOM", "UNH", "COST", "CAT", "F", "PLTR", "SOFI", "CROX"],
+  "start": "2016-01-01",
+  "macro": ["DFF", "T10Y2Y", "VIXCLS"],
+  "gdelt_query": "stock market",
+  "rss_news": true,
+  "train_sessions": 504,
+  "test_sessions": 63,
+  "purge_sessions": 1,
+  "embargo_sessions": 1,
+  "commission_bps": 1,
+  "slippage_bps": 5,
+  "min_net_sharpe": 0,
+  "min_dsr": 0.95,
+  "variants": [
+    {"strategy": "cash"},
+    {"strategy": "buy_hold", "symbol": "SPY"},
+    {"strategy": "momentum", "lookback": [20, 60], "top": [2, 4]},
+    {"strategy": "direction", "lookback": [20, 60], "top": 2}
+  ]
+}
