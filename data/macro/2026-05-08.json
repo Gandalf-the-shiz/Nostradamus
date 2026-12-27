@@ -1,6 +1,6 @@
 {
   "date": "2026-05-08",
-  "generatedAt": "2026-12-13T05:09:58Z",
+  "generatedAt": "2026-12-27T05:08:06Z",
   "fredApiAvailable": false,
   "series": {
     "DFF": 3.63,
@@ -9,7 +9,7 @@
     "UMCSENT": 44.8,
     "ICSA": 199000.0,
     "SP500": 7398.93,
-    "M2SL": 22980.8,
+    "M2SL": 22980.7,
     "T10Y3M": 0.69,
     "BAMLH0A0HYM2": 2.81,
     "UNRATE": 4.3,
