@@ -140,3 +140,22 @@ def test_daily_darwin_weighted_book_settles_without_changing_legacy(tmp_path, mo
     assert agents[key]["equity"] == pytest.approx(20 * (1 + earned))
     assert agents[key]["turnover"] == 1 and "turnover" not in agents["spy"]
     assert second["orders_enabled"] is False
+
+
+@pytest.mark.parametrize("change", [{"symbols": ["SPY"]}, {"commission_bps": 3}])
+def test_daily_skips_mismatched_darwin_roster_without_blocking_legacy(tmp_path, monkeypatch, capsys, change):
+    write_prices(tmp_path)
+    cfg = config()
+    out = tmp_path / "live"
+    genome = Genome("spy_daily")
+    key = f"darwin:{genome.id}"
+    roster = {"mode": "paper", "orders_enabled": False, "settings": settings(cfg),
+              "window": {"start": "2022-12-01", "end": "2024-12-01"},
+              "active": {genome.id: {"genome": asdict(genome), "promoted": "2025-04-28"}}}
+    monkeypatch.setattr("lab_daily.make_forecasts", lambda rows, day: ([], {"spy": ["SPY"]}))
+    first = daily(tmp_path, out, cfg, pd.Timestamp("2025-04-29T22:00Z"), darwin=roster)
+    assert first["latest"]["picks"][key] == ["SPY"]
+    second = daily(tmp_path, out, cfg | change, pd.Timestamp("2025-04-30T22:00Z"), darwin=roster)
+    assert second["latest"]["picks"] == {"spy": ["SPY"]}
+    assert set(second["ledger"][0]["agents"]) == {"spy", key}
+    assert "skipping Darwin books" in capsys.readouterr().out

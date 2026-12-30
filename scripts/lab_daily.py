@@ -103,9 +103,11 @@ def darwin_weights(archive: Path, roster: dict, bars: pd.DataFrame, symbols: lis
         return {}
     cfg = roster["settings"]
     if sorted(symbols) != cfg["symbols"]:
-        raise ValueError("Daily universe changed since Darwin protocol was frozen")
+        print("[paper] Daily universe changed since Darwin protocol was frozen; skipping Darwin books")
+        return {}
     if cost_bps != cfg["commission_bps"] + cfg["slippage_bps"]:
-        raise ValueError("Daily costs changed since Darwin protocol was frozen")
+        print("[paper] Daily costs changed since Darwin protocol was frozen; skipping Darwin books")
+        return {}
     slots = {key: slot for key, slot in roster["active"].items() if session > slot["promoted"]}
     if not slots:
         return {}
