@@ -32,6 +32,8 @@ jobs:
             scripts
             data/lab
             journal
+      - name: Sync to latest branch tip
+        run: git pull --ff-only origin "$GITHUB_REF_NAME"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
