@@ -65,7 +65,10 @@ def normalize_genome(values: dict) -> Genome:
         values = dict(values, features=("momentum",), horizon=1, threshold=0.0)
     elif not values["features"]:
         values = dict(values, features=("price",))
-    if not set(values["features"]).intersection({"momentum", "volatility"}):
+    if set(values["features"]).intersection({"momentum", "volatility"}):
+        if values["lookback"] < 2:
+            values = dict(values, lookback=20)
+    else:
         values = dict(values, lookback=0)
     return Genome(**values)
 

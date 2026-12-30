@@ -8,7 +8,7 @@ import pytest
 
 from lab_archive import DEFAULT_CONFIG, read_config
 from lab_daily import run as daily
-from lab_darwin import evolve, forward_rows, rank_trials, run, settings, summarize_book, vault_available
+from lab_darwin import evolve, forward_rows, normalize_genome, rank_trials, run, settings, summarize_book, vault_available
 from lab_darwin_models import Genome, load_panel, simulate
 from lab_replay import history
 
@@ -62,6 +62,16 @@ def test_cumulative_trials_lower_dsr():
     late = rank_trials([row], 64, settings(config()), [row])[0]
     assert late["trials"] == 64
     assert late["metrics"]["dsr"] < early["metrics"]["dsr"]
+
+
+@pytest.mark.parametrize("family, features", [
+    ("logistic", ("volatility",)), ("logistic", ("volatility", "price")), ("momentum", ("price",)),
+])
+def test_crossover_repairs_missing_lookback_before_hashing(family, features):
+    inherited = asdict(Genome(family, features, lookback=0))
+    child = normalize_genome(inherited)
+    assert child.lookback >= 2
+    assert child.id == normalize_genome(inherited | {"lookback": child.lookback}).id
 
 
 def test_delayed_macro_and_events_and_future_prices_do_not_leak(tmp_path):
