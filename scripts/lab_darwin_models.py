@@ -150,7 +150,7 @@ def simulate(panel: Panel, genome: Genome, config: dict, not_before: int = 0) ->
     x, valid = inputs(panel, genome)
     purge = max(genome.horizon, config["purge_sessions"])
     windows = folds(len(x), config["train_sessions"], config["test_sessions"], purge,
-                    config["embargo_sessions"], not_before)
+                    config["embargo_sessions"], not_before, exit_lag=0)
     if not windows:
         raise ValueError("Not enough sessions for Darwin walk-forward")
     realized = (panel.closes / panel.opens - 1).to_numpy()

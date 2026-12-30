@@ -114,13 +114,14 @@ def load_panels(path: Path, symbols: list[str], end_exclusive: str) -> tuple[pd.
 
 
 def folds(n_dates: int, train: int, test: int, purge: int, embargo: int,
-          not_before: int = 0) -> list[tuple[slice, slice]]:
+          not_before: int = 0, *, exit_lag: int = 1) -> list[tuple[slice, slice]]:
     if min(train, test, purge) < 1 or embargo < 0:
         raise ValueError("train, test, and purge must be positive; embargo cannot be negative")
     windows = []
-    for start in range(max(train + purge + 1, not_before), n_dates - 1, test + embargo):
+    end = n_dates - exit_lag
+    for start in range(max(train + purge + 1, not_before), end, test + embargo):
         train_end = start - purge
-        stop = min(start + test, n_dates - 1)
+        stop = min(start + test, end)
         windows.append((slice(train_end - train, train_end), slice(start, stop)))
     return windows
 
