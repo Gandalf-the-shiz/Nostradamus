@@ -12,6 +12,17 @@
   "slippage_bps": 5,
   "min_net_sharpe": 0,
   "min_dsr": 0.95,
+  "darwin": {
+    "seed": 1729,
+    "population": 24,
+    "elites": 4,
+    "immigrants": 3,
+    "forward_slots": 3,
+    "forward_sessions": 40,
+    "forward_min_sharpe": 0.5,
+    "forward_max_drawdown": 0.15,
+    "vault_monthly_cap": 1
+  },
   "variants": [
     {"strategy": "cash"},
     {"strategy": "buy_hold", "symbol": "SPY"},

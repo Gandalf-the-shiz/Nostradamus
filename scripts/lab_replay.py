@@ -228,6 +228,11 @@ def deflated_sharpe(net_returns: np.ndarray, trials: int, sharpe_dispersion: flo
     if n < 3 or np.std(net_returns) <= 1e-15:
         return None
     sr, skew, kurtosis = return_stats(net_returns)
+    return deflated_sharpe_stats(n, sr, skew, kurtosis, trials, sharpe_dispersion)
+
+
+def deflated_sharpe_stats(n: int, sr: float, skew: float, kurtosis: float,
+                          trials: int, sharpe_dispersion: float = 0.0) -> float | None:
     expected_max = 0.0
     if trials > 1:
         euler = 0.5772156649015329

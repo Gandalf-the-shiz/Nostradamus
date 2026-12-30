@@ -16,6 +16,8 @@ from lab_archive import (
     DEFAULT_ARCHIVE, DEFAULT_CONFIG, DEFAULT_PAPER_LEDGER, PRICE_COLS, latest_completed_session, normalize_symbols,
     pending_symbols, read_config,
 )
+from lab_darwin import DEFAULT_SUMMARY
+from lab_darwin_models import FAMILIES, Genome, fit, inputs, load_panel, positions
 
 DEFAULT_OUTPUT = DEFAULT_PAPER_LEDGER.parent
 STARTING_CASH = 20.0
@@ -82,13 +84,59 @@ def settle(latest: dict, rows: pd.DataFrame, calendar, equity: dict) -> dict:
             if not (math.isfinite(entry) and math.isfinite(exit) and entry > 0 and exit > 0):
                 raise ValueError(f"Invalid next-session mark for {sym} on {next_session}")
             per_symbol[sym] = (exit / entry) * (1 - cost) ** 2 - 1
-        ret = sum(per_symbol.values()) / len(symbols) if symbols else 0.0
+        weights = latest.get("weights", {}).get(agent)
+        if weights is not None:
+            ret = sum(weights[sym] * per_symbol[sym] for sym in symbols)
+        else:
+            ret = sum(per_symbol.values()) / len(symbols) if symbols else 0.0
         new_equity = equity.get(agent, STARTING_CASH) * (1 + ret)
         agents[agent] = {"picks": symbols, "net_return": ret, "equity": new_equity, "symbol_returns": per_symbol}
+        if weights is not None:
+            agents[agent]["turnover"] = 2 * sum(weights.values())
     return {"signal_session": latest["session"], "execution_session": next_session, "agents": agents}
 
 
-def run(archive: Path, output: Path, config: dict, now: pd.Timestamp, session: str | None = None) -> dict:
+def darwin_weights(archive: Path, roster: dict, bars: pd.DataFrame, symbols: list[str],
+                   session: str, cost_bps: float) -> dict:
+    if (roster.get("mode") != "paper" or roster.get("orders_enabled") is not False
+            or not roster.get("active") or session <= roster["window"]["end"]):
+        return {}
+    cfg = roster["settings"]
+    if sorted(symbols) != cfg["symbols"]:
+        raise ValueError("Daily universe changed since Darwin protocol was frozen")
+    if cost_bps != cfg["commission_bps"] + cfg["slippage_bps"]:
+        raise ValueError("Daily costs changed since Darwin protocol was frozen")
+    slots = {key: slot for key, slot in roster["active"].items() if session > slot["promoted"]}
+    if not slots:
+        return {}
+    window = roster["window"]
+    start = (pd.Timestamp(window["end"]) + pd.Timedelta(days=1)).date().isoformat()
+    end = (pd.Timestamp(session) + pd.Timedelta(days=1)).date().isoformat()
+    live = load_panel(archive, symbols, end, start=start)
+    final_symbols = set(bars.loc[bars.date == session, "symbol"])
+    if live.closes.index[-1].date().isoformat() != session or not set(symbols) <= final_symbols:
+        raise ValueError("Darwin paper requires finalized prices for the current session")
+    training = load_panel(archive, symbols, window["start"])
+    weights = {}
+    for ident, slot in sorted(slots.items()):
+        genome = Genome(**slot["genome"])
+        x, valid = inputs(live, genome)
+        if len(x) <= max(genome.lookback + ("volatility" in genome.features),
+                         19 if genome.universe == "liquid" else 0):
+            continue
+        x_train, train_valid = inputs(training, genome)
+        stop = len(x_train) - max(genome.horizon, cfg["purge_sessions"])
+        train = slice(max(0, stop - cfg["train_sessions"]), max(0, stop))
+        model = fit(training, genome, x_train, train_valid, train)
+        if genome.family in FAMILIES[:3] and model is None:
+            continue
+        exposure = positions(genome, x[-1], valid[-1], live.closes.columns, model)
+        weights[f"darwin:{ident}"] = {sym: float(weight) for sym, weight in zip(live.closes, exposure) if weight > 0}
+    return weights
+
+
+def run(archive: Path, output: Path, config: dict, now: pd.Timestamp, session: str | None = None,
+        darwin: dict | None = None) -> dict:
     calendar = xcals.get_calendar("XNYS")
     completed = latest_completed_session(calendar, now)
     if session and (session > completed or not calendar.is_session(session)):
@@ -119,10 +167,14 @@ def run(archive: Path, output: Path, config: dict, now: pd.Timestamp, session: s
         state["ledger"].append(settled)
         state["equity"] = {agent: row["equity"] for agent, row in settled["agents"].items()}
     forecasts, picks = make_forecasts(bars[bars.symbol.isin(symbols)], session)
+    weights = darwin_weights(archive, darwin, bars, symbols, session, commission + slippage) if mode == "paper" and darwin else {}
+    picks.update({key: list(value) for key, value in weights.items()})
     state["latest"] = {
         "session": session, "generated_at": now.isoformat(), "predictions": forecasts, "picks": picks,
         "cost_bps": commission + slippage, "model": "predictor-v3", "overlays": "zero_imputed",
     }
+    if weights:
+        state["latest"]["weights"] = weights
     output.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, indent=2, allow_nan=False) + "\n", encoding="utf-8")
@@ -137,11 +189,14 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--session", metavar="YYYY-MM-DD", help="historical smoke only; requires a separate output path")
+    parser.add_argument("--darwin-summary", type=Path, default=DEFAULT_SUMMARY)
     args = parser.parse_args()
     if args.session and args.output.resolve() == DEFAULT_OUTPUT.resolve():
         parser.error("historical smoke requires a separate --output path")
     try:
-        run(args.archive, args.output, read_config(args.config), pd.Timestamp(datetime.now(timezone.utc)), args.session)
+        darwin = read_config(args.darwin_summary) if not args.session and args.darwin_summary.exists() else None
+        run(args.archive, args.output, read_config(args.config), pd.Timestamp(datetime.now(timezone.utc)),
+            args.session, darwin)
     except (ValueError, FileNotFoundError) as exc:
         parser.error(str(exc))
 
