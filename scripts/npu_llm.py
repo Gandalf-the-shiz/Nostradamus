@@ -52,7 +52,13 @@ def _google_api_key() -> str | None:
     return None
 
 
+def hosted_llm_enabled() -> bool:
+    return os.getenv("TD_ENABLE_HOSTED_LLM", "").strip() == "1"
+
+
 def _gemini_complete(message: str, context: dict, history: list[dict], max_tokens: int) -> str | None:
+    if not hosted_llm_enabled():
+        return None
     key = _google_api_key()
     if not key:
         return None

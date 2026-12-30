@@ -56,7 +56,9 @@ VAL_END = "2024-12-31"
 FEATURE_COLS: list[str] = []  # populated after build
 
 
-def build_features_for_ticker(symbol: str, sector: str, candles: list[dict]) -> pd.DataFrame | None:
+def build_features_for_ticker(
+    symbol: str, sector: str, candles: list[dict], *, inference: bool = False,
+) -> pd.DataFrame | None:
     if len(candles) < 60:
         return None
     df = pd.DataFrame(candles)
@@ -133,9 +135,10 @@ def build_features_for_ticker(symbol: str, sector: str, candles: list[dict]) -> 
     df["dd_50"] = close / close.rolling(50).max() - 1.0
 
     # Labels: next-day direction + next-day return
-    fwd_ret = close.shift(-1) / close - 1.0
-    df["y_ret"] = fwd_ret
-    df["y_up"] = (fwd_ret > 0).astype("int8")
+    if not inference:
+        fwd_ret = close.shift(-1) / close - 1.0
+        df["y_ret"] = fwd_ret
+        df["y_up"] = (fwd_ret > 0).astype("int8")
 
     df["symbol"] = symbol
     df["sector"] = sector

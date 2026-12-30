@@ -26,6 +26,9 @@ _qnn.log
 config/megamind.json
 config/megamind.secrets.json
 config/secrets.json
+/data/lab_archive/
+/.venv-lab/
+/journal/.replay.lock
 config/cloudflare.json
 data/cloudflare/*.json
 !data/cloudflare/.gitkeep
@@ -39,4 +42,3 @@ data/trader_arena/snapshots/
 *.swp
 *.swo
 .cursor/
-

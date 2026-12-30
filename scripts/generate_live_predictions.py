@@ -47,11 +47,9 @@ def _load_models(feature_cols: list[str]):
     return clfs, meta, cal, reg
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--limit", type=int, default=int(os.getenv("LIVE_PREDICT_LIMIT", "2500")), help="max tickers to score")
-    args = ap.parse_args()
-
+def predict_entries(panel: list[dict], *, use_overlays: bool = True) -> pd.DataFrame:
+    if sys.version_info < (3, 11):
+        raise SystemExit("Predictor v3 requires Python 3.11 or newer.")
     feat_path = MODEL_DIR / "feature_columns.json"
     if not feat_path.exists():
         raise SystemExit("missing models — run train-predictor-v3.py first")
@@ -60,24 +58,18 @@ def main() -> int:
     tpv3 = _load_tpv3()
 
     frames: list[pd.DataFrame] = []
-    n = 0
-    t0 = time.time()
-    # Liquid-first: drop warrants / illiquid names BEFORE the 2500 cap.
-    panel = collect_panel_entries(limit=args.limit, include_candles=True)
     for entry in panel:
-        if args.limit and n >= args.limit:
-            break
         candles = entry.get("candles") or []
-        df = tpv3.build_features_for_ticker(entry["symbol"], entry.get("sector") or "Other", candles)
+        df = tpv3.build_features_for_ticker(entry["symbol"], entry.get("sector") or "Other", candles, inference=True)
         if df is None or df.empty:
             continue
         frames.append(df.tail(1))
-        n += 1
 
     if not frames:
         raise SystemExit("no live rows built")
     live = pd.concat(frames, ignore_index=True)
-    live = attach_all_overlays(live, date_col="date")
+    if use_overlays:
+        live = attach_all_overlays(live, date_col="date")
     for c in feature_cols:
         if c not in live.columns:
             live[c] = 0.0
@@ -89,6 +81,16 @@ def main() -> int:
     out["pred_proba_up"] = proba
     out["pred_ret"] = pred_ret
     out["date"] = pd.to_datetime(out["date"]).dt.strftime("%Y-%m-%d")
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--limit", type=int, default=int(os.getenv("LIVE_PREDICT_LIMIT", "2500")), help="max tickers to score")
+    args = ap.parse_args()
+    t0 = time.time()
+    panel = collect_panel_entries(limit=args.limit, include_candles=True)
+    out = predict_entries(panel)
     OUT.mkdir(parents=True, exist_ok=True)
     out.to_csv(OUT / "live.csv", index=False)
     print(f"[live] {len(out):,} symbols @ {out['date'].iloc[0]} in {time.time()-t0:.1f}s")

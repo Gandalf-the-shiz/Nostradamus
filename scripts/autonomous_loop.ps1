@@ -45,7 +45,15 @@ function Start-Child($label, $file, [string[]]$extra) {
 }
 
 Log "[loop] Nostradamus autonomous supervisor online"
-$reason  = Start-Child "reasoning"  $reasonScript  @("-TickMinutes", "15")
+$aiAutomation = $env:TD_ENABLE_AI_AUTOMATION -eq "1"
+$reason = $null
+$megamindAgent = $null
+$research = $null
+if ($aiAutomation) {
+    $reason = Start-Child "reasoning" $reasonScript @("-TickMinutes", "15")
+    $megamindAgent = Start-Child "megamind-agent" $megamindAgentScript @("-IntervalMinutes", "5")
+    $research = Start-Child "research-controller" $researchScript @("-IntervalMinutes", "30")
+}
 $intraday = Start-Child "intraday" $intradayScript @("-IntervalHours", "4")
 $penny    = Start-Child "penny"    $pennyScript   @("-IntervalHours", "2")
 $pennyMl  = Start-Child "penny-ml" $pennyMlScript @()
@@ -53,8 +61,6 @@ $intel    = Start-Child "intelligence" $intelScript @("-IntervalHours", "2")
 $arena    = Start-Child "trader-arena" $arenaScript @("-IntervalHours", "1")
 $improve  = Start-Child "improve"    $improveScript @("-IntervalHours", "6")
 $madScientist = Start-Child "mad-scientist" $madScientistScript @("-SleepMinutes", "180")
-$megamindAgent = Start-Child "megamind-agent" $megamindAgentScript @("-IntervalMinutes", "5")
-$research = Start-Child "research-controller" $researchScript @("-IntervalMinutes", "30")
 $megamindTunnel = $null
 if ($tunnelEnabled) {
     $megamindTunnel = Start-Child "megamind-tunnel" $megamindTunnelScript @()
@@ -66,7 +72,7 @@ $pennyMlLastAttempt = $null
 $pennyMlLog = Join-Path $LogDir "penny-ml-search.log"
 
 while ($true) {
-    if ($reason.HasExited)  { Log "[loop] reasoning died; restarting";  $reason  = Start-Child "reasoning"  $reasonScript  @("-TickMinutes", "15") }
+    if ($aiAutomation -and $reason.HasExited)  { Log "[loop] reasoning died; restarting";  $reason  = Start-Child "reasoning"  $reasonScript  @("-TickMinutes", "15") }
     if ($intraday.HasExited) { Log "[loop] intraday died; restarting"; $intraday = Start-Child "intraday" $intradayScript @("-IntervalHours", "4") }
     if ($penny.HasExited)    { Log "[loop] penny wolf died; restarting"; $penny    = Start-Child "penny"    $pennyScript   @("-IntervalHours", "2") }
     if ($pennyMl.HasExited) {
@@ -124,8 +130,8 @@ while ($true) {
             $madScientist = Start-Child "mad-scientist" $madScientistScript @("-SleepMinutes", "180")
         }
     }
-    if ($megamindAgent.HasExited) { Log "[loop] megamind SDK watcher died; restarting"; $megamindAgent = Start-Child "megamind-agent" $megamindAgentScript @("-IntervalMinutes", "5") }
-    if ($research.HasExited) { Log "[loop] research controller died; restarting"; $research = Start-Child "research-controller" $researchScript @("-IntervalMinutes", "30") }
+    if ($aiAutomation -and $megamindAgent.HasExited) { Log "[loop] megamind SDK watcher died; restarting"; $megamindAgent = Start-Child "megamind-agent" $megamindAgentScript @("-IntervalMinutes", "5") }
+    if ($aiAutomation -and $research.HasExited) { Log "[loop] research controller died; restarting"; $research = Start-Child "research-controller" $researchScript @("-IntervalMinutes", "30") }
     if ($tunnelEnabled -and $megamindTunnel -and $megamindTunnel.HasExited) {
         Log "[loop] megamind tunnel died; restarting"
         $megamindTunnel = Start-Child "megamind-tunnel" $megamindTunnelScript @()

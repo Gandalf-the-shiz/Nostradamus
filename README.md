@@ -26,6 +26,33 @@ Public: **https://treasure-droid.com** (Cloudflare Tunnel ? this machine; public
 
 ---
 
+## Zero-token research and paper lab
+
+Run this CPU-only path on an existing computer without LLM, broker, or market-data API keys:
+
+```bash
+python3.11 -m venv .venv-lab
+source .venv-lab/bin/activate    # PowerShell: .venv-lab\Scripts\Activate.ps1
+python -m pip install -r scripts/requirements-lab.txt
+git lfs pull --include="models/v3/predictor/**" --exclude=""
+python scripts/lab_archive.py
+python scripts/lab_replay.py
+python scripts/lab_daily.py
+```
+
+- **Archive:** `config/zero-token-lab.json` controls the universe, history start, and trial grid. The starter watchlist is 16 liquid stocks/ETFs rather than a point-in-time S&P 500 index. An initial download backfills daily adjusted yfinance prices; later runs overlap a week and merge into compressed Parquet under gitignored `data/lab_archive/`. For delisted names with data available, explicitly include them and pass `--stooq-dir` with a manually extracted Stooq bulk download. This is not a survivorship-free security master. Missing exit prices are errors, not zero-return exits. Adjusted prices are for historical return research, not executable quotes or point-in-time corporate-action data.
+- **Events:** Set `SEC_USER_AGENT` to your name or organization and contact email to enable EDGAR. `--event-start YYYY-MM-DD` backfills available SEC filing acceptance timestamps. Yahoo Finance RSS supplies feed-reported publication timestamps for recent news; GDELT DOC supplies an **index-seen** timestamp, not guaranteed publication time. GDELT is recent, query-scoped, and capped. Every event records archive ingestion separately. FRED CSV observations mark when this archive obtained the value (including revisions); they're not ALFRED vintages. News and macro are archived but are not inputs to the replay or the scheduled paper picks.
+- **Replay:** Uses rolling train/test folds, configurable purge/embargo, prior-close signals, next-open fills and open-to-open marks, with configurable per-side costs. Cash, per-fold buy-and-hold, momentum and a rolling logistic direction model are included. The shipped v3 estimator is **not** backtested as if it existed before its training. `journal/results.jsonl` records trials and net Sharpe, drawdown, turnover, hit rate and an approximate Deflated Sharpe Ratio (counts logged non-cash attempts; correlated trials/returns and unlogged tuning are limitations). `journal/graveyard.jsonl` records failed variants.
+- **Vault:** The first replay freezes the latest two calendar years in `journal/vault.json`; normal runs exclude all rows on or after that window's start. Run `python scripts/lab_replay.py --vault VARIANT_ID` only after preregistering one candidate (use a result ID from the same research configuration). The ledger reserves an attempt *before* reading holdout data, so even an interrupted or failed attempt can't be retried under the same ID. Preserve the journal and data snapshots; this is a local guardrail, not tamper-proof access control. Repeatedly evaluating different candidates against the vault spends its independence. Promote only after fresh shadow/paper results.
+- **Daily paper:** Local command or GitHub Actions `Zero-token paper lab` (22:35 UTC weekdays; schedules only run after the workflow is on the default branch). Set the optional repository variable `SEC_USER_AGENT` for SEC. The job uses a selective LFS checkout and cached archive; GitHub quotas, cache eviction, data outages, and protected-branch push rules still apply. Dashboard data is saved to `data/lab/paper.json` without overwriting the legacy Fleet or live panel. It scores the latest completed NYSE session with v3 (legacy overlays zero-imputed), plus simple momentum, SPY and cash paper books. Each starts with a hypothetical $20. The next session's open and close settle the prior signal, net of costs, with no backfilled orders or broker submits. V3 predicts close-to-close direction; the open-to-close paper return deliberately excludes the untradeable overnight component. Use `--session DATE --output /separate/path` only for an offline smoke, not evidence of forward performance.
+- **Secrets and flags:** Keep local credentials out of Git and rotate any previously tracked keys. The lab does not load them. Legacy scheduled reasoning, automated coding watcher, research, and captain ticks now require `TD_ENABLE_AI_AUTOMATION=1`; hosted LLMs separately require `TD_ENABLE_HOSTED_LLM=1`. Legacy automated Alpaca paper orders separately require `TD_EXECUTE_ALPACA_PAPER=1`. Leave all of these unset for the lab.
+
+**A squad with bounded authority.** Let a small local model classify only novel events into a strict schema (issuer, type, time, surprise, source, confidence), and let a local research model draft experiments on demand. Give the captain read access to the archive, trial/graveyard, and forward ledger, and authority to queue bounded sandbox tests or pause on bad data. Keep the risk and promotion gate deterministic: neither the captain nor news content can change risk limits, unlock the vault, edit its own permissions, or submit orders. Use structured files as memory, not a growing chat transcript.
+
+**Research the reaction, not the race.** A free EOD feed will not beat colocated firms to headlines. Test slower reactions (e.g. post-earnings drift or reactions to material disclosures) against a price-only baseline. Separate published, observed, ingested, decision, and executable fill times. Deduplicate reposts, measure source latency/slippage and abstain on ambiguous or stale events. Compare forward paper results for the same decision window, with and without the event feature.
+
+---
+
 ### ?? Legacy Nostradamus V2 notes (historical reference only)
 
 > The sections below predate the Treasure Droid rebrand and the autonomous backend. Kept for history; for anything current, trust `docs/HANDOFF.md`.
