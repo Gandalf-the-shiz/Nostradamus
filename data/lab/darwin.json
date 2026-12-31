@@ -1,0 +1,245 @@
+{
+  "generation": 0,
+  "at": "2026-12-31T01:29:21.470900+00:00",
+  "mode": "paper",
+  "orders_enabled": false,
+  "trials": 24,
+  "window": {
+    "start": "2024-12-31",
+    "end": "2026-12-31"
+  },
+  "settings": {
+    "symbols": [
+      "AAPL",
+      "AMZN",
+      "CAT",
+      "COST",
+      "CROX",
+      "F",
+      "IWM",
+      "JPM",
+      "META",
+      "MSFT",
+      "NVDA",
+      "PLTR",
+      "SOFI",
+      "SPY",
+      "UNH",
+      "XOM"
+    ],
+    "train_sessions": 504,
+    "test_sessions": 63,
+    "purge_sessions": 1,
+    "embargo_sessions": 1,
+    "commission_bps": 1,
+    "slippage_bps": 5,
+    "min_dsr": 0.95,
+    "min_net_sharpe": 0,
+    "seed": 1729,
+    "population": 24,
+    "elites": 4,
+    "immigrants": 3,
+    "forward_slots": 3,
+    "forward_sessions": 40,
+    "forward_min_sharpe": 0.5,
+    "forward_max_drawdown": 0.15,
+    "vault_monthly_cap": 1,
+    "turnover_penalty": 0.025,
+    "drawdown_penalty": 0.25,
+    "complexity_penalty": 0.015
+  },
+  "population": [
+    "3a14718b0a5f2986",
+    "6a5e7aa823906011",
+    "4f315e42cfe649bf",
+    "86af981f2ea62c55",
+    "1f152393c82974e5",
+    "a77e55e0ec0daf79",
+    "0bd23319b3bddf12",
+    "8c60396c9dfb7018",
+    "4326c9b25454f0a2",
+    "58d3fdf149b6e43e",
+    "3bbca68f699c462b",
+    "40b0573aaf9ed9f3",
+    "8d92667cc032b23d",
+    "385cadcaa567da63",
+    "00d024ec2b8e074f",
+    "b2b9a05f8e662b7c",
+    "5007048d2b73dd6e",
+    "d7b9fb6d3df351c9",
+    "3d8d476e7e384ac4",
+    "f02ec49128c1f018",
+    "2935675099a47082",
+    "0604ee9568e4989b",
+    "f7c6589426f80230",
+    "dc1b8e88201cf916"
+  ],
+  "leaders": [
+    {
+      "id": "3a14718b0a5f2986",
+      "genome": {
+        "family": "cash",
+        "features": [],
+        "lookback": 0,
+        "horizon": 1,
+        "threshold": 0.0,
+        "top": 1,
+        "exposure": 1.0,
+        "universe": "all"
+      },
+      "parents": [],
+      "origin": "baseline",
+      "type": "result",
+      "mode": "research",
+      "generation": 0,
+      "at": "2026-12-31T01:29:21.470900+00:00",
+      "metrics": {
+        "n": 1730,
+        "net_return": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 0.0,
+        "avg_daily_turnover": 0.0,
+        "hit_rate": null,
+        "dsr": null,
+        "moments": null
+      },
+      "trials": 24,
+      "fitness": 0.0
+    },
+    {
+      "id": "6a5e7aa823906011",
+      "genome": {
+        "family": "forest",
+        "features": [
+          "momentum",
+          "price",
+          "volatility"
+        ],
+        "lookback": 40,
+        "horizon": 1,
+        "threshold": 0.56,
+        "top": 4,
+        "exposure": 0.5,
+        "universe": "all"
+      },
+      "parents": [],
+      "origin": "immigrant",
+      "type": "result",
+      "mode": "research",
+      "generation": 0,
+      "at": "2026-12-31T01:29:21.470900+00:00",
+      "metrics": {
+        "n": 1730,
+        "net_return": -0.14305746710318668,
+        "sharpe": -0.15979169356391046,
+        "max_drawdown": -0.23706741166805478,
+        "avg_daily_turnover": 0.2491329479768786,
+        "hit_rate": 0.4709976798143852,
+        "dsr": 0.005347782145565028,
+        "moments": [
+          -0.010065930541522557,
+          0.6657620660143135,
+          46.47427780504882
+        ]
+      },
+      "trials": 24,
+      "fitness": -0.13514739447087062
+    },
+    {
+      "id": "4f315e42cfe649bf",
+      "genome": {
+        "family": "logistic",
+        "features": [
+          "volatility"
+        ],
+        "lookback": 10,
+        "horizon": 5,
+        "threshold": 0.53,
+        "top": 1,
+        "exposure": 0.5,
+        "universe": "all"
+      },
+      "parents": [],
+      "origin": "immigrant",
+      "type": "result",
+      "mode": "research",
+      "generation": 0,
+      "at": "2026-12-31T01:29:21.470900+00:00",
+      "metrics": {
+        "n": 1726,
+        "net_return": -0.47643440386386693,
+        "sharpe": -0.5309745951902661,
+        "max_drawdown": -0.514901156686357,
+        "avg_daily_turnover": 0.9634994206257242,
+        "hit_rate": 0.4768490679494889,
+        "dsr": 0.00026657422157233546,
+        "moments": [
+          -0.03344825550872945,
+          1.0270673883154007,
+          18.143351825132736
+        ]
+      },
+      "trials": 24,
+      "fitness": -0.18254620046566003
+    }
+  ],
+  "active": {
+    "6a5e7aa823906011": {
+      "genome": {
+        "family": "forest",
+        "features": [
+          "momentum",
+          "price",
+          "volatility"
+        ],
+        "lookback": 40,
+        "horizon": 1,
+        "threshold": 0.56,
+        "top": 4,
+        "exposure": 0.5,
+        "universe": "all"
+      },
+      "promoted": "2026-12-31",
+      "generation": 0,
+      "settled_sessions": 0,
+      "status": "forward"
+    },
+    "4f315e42cfe649bf": {
+      "genome": {
+        "family": "logistic",
+        "features": [
+          "volatility"
+        ],
+        "lookback": 10,
+        "horizon": 5,
+        "threshold": 0.53,
+        "top": 1,
+        "exposure": 0.5,
+        "universe": "all"
+      },
+      "promoted": "2026-12-31",
+      "generation": 0,
+      "settled_sessions": 0,
+      "status": "forward"
+    },
+    "86af981f2ea62c55": {
+      "genome": {
+        "family": "boosting",
+        "features": [
+          "volatility"
+        ],
+        "lookback": 20,
+        "horizon": 5,
+        "threshold": 0.53,
+        "top": 2,
+        "exposure": 0.5,
+        "universe": "liquid"
+      },
+      "promoted": "2026-12-31",
+      "generation": 0,
+      "settled_sessions": 0,
+      "status": "forward"
+    }
+  },
+  "vault": {}
+}
