@@ -1,0 +1,141 @@
+{
+  "mode": "paper",
+  "orders_enabled": false,
+  "ledger": [],
+  "equity": {},
+  "latest": {
+    "session": "2026-12-30",
+    "generated_at": "2026-12-31T00:51:43.184961+00:00",
+    "predictions": [
+      {
+        "date": "2026-12-30",
+        "symbol": "AMZN",
+        "sector": "Other",
+        "pred_proba_up": 0.5197254766466685,
+        "pred_ret": 0.00048752012976344963
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "MSFT",
+        "sector": "Other",
+        "pred_proba_up": 0.5169876253935715,
+        "pred_ret": 0.00048752012976344963
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "F",
+        "sector": "Other",
+        "pred_proba_up": 0.5149006241219686,
+        "pred_ret": 0.00048752012976344963
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "SPY",
+        "sector": "Other",
+        "pred_proba_up": 0.5149006241219686,
+        "pred_ret": 0.0005410895030457175
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "META",
+        "sector": "Other",
+        "pred_proba_up": 0.5125902610627661,
+        "pred_ret": 0.0005410895030457175
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "UNH",
+        "sector": "Other",
+        "pred_proba_up": 0.5112530707778004,
+        "pred_ret": 0.000580451441864596
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "XOM",
+        "sector": "Other",
+        "pred_proba_up": 0.5112530707778004,
+        "pred_ret": 0.00048752012976344963
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "AAPL",
+        "sector": "Other",
+        "pred_proba_up": 0.5082778860586515,
+        "pred_ret": 0.00048752012976344963
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "COST",
+        "sector": "Other",
+        "pred_proba_up": 0.5082778860586515,
+        "pred_ret": 0.00048752012976344963
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "CAT",
+        "sector": "Other",
+        "pred_proba_up": 0.5080529983653101,
+        "pred_ret": 0.0005410895030457175
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "JPM",
+        "sector": "Other",
+        "pred_proba_up": 0.5040513050374088,
+        "pred_ret": 0.0005410895030457175
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "PLTR",
+        "sector": "Other",
+        "pred_proba_up": 0.5040513050374088,
+        "pred_ret": 0.00048752012976344963
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "CROX",
+        "sector": "Other",
+        "pred_proba_up": 0.50024925224327,
+        "pred_ret": 0.000580451441864596
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "IWM",
+        "sector": "Other",
+        "pred_proba_up": 0.49928572575079055,
+        "pred_ret": 0.0005410895030457175
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "SOFI",
+        "sector": "Other",
+        "pred_proba_up": 0.4956159983148583,
+        "pred_ret": 0.00048752012976344963
+      },
+      {
+        "date": "2026-12-30",
+        "symbol": "NVDA",
+        "sector": "Other",
+        "pred_proba_up": 0.49136778792604124,
+        "pred_ret": 0.0005410895030457175
+      }
+    ],
+    "picks": {
+      "v3_long": [
+        "AMZN",
+        "MSFT"
+      ],
+      "momentum_20": [
+        "PLTR",
+        "META"
+      ],
+      "spy": [
+        "SPY"
+      ],
+      "cash": []
+    },
+    "cost_bps": 6,
+    "model": "predictor-v3",
+    "overlays": "zero_imputed"
+  }
+}
