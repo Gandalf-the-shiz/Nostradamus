@@ -1,0 +1,67 @@
+name: Darwin paper research
+
+on:
+  schedule:
+    - cron: "35 16 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zero-token-lab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tournament:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      TD_ENABLE_AI_AUTOMATION: "0"
+      TD_ENABLE_HOSTED_LLM: "0"
+      RESEARCH_LLM_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            config
+            scripts
+            data/lab
+            journal
+      - name: Sync to latest branch tip
+        run: git pull --ff-only origin "$GITHUB_REF_NAME"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: scripts/requirements-lab.txt
+      - uses: actions/cache@v4
+        with:
+          path: data/lab_archive
+          key: lab-archive-v1-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: lab-archive-v1-${{ runner.os }}-
+      - run: python -m pip install -r scripts/requirements-lab.txt
+      - name: Refresh incremental archive
+        timeout-minutes: 4
+        env:
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+        run: python scripts/lab_archive.py
+      - name: Run one generation
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: python scripts/lab_darwin.py --checkpoint-ref "$GITHUB_REF_NAME"
+      - name: Publish tournament ledger
+        run: |
+          git add -- journal/vault.json journal/darwin data/lab/darwin.json
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore(lab): update Darwin tournament"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          fi

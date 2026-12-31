@@ -114,13 +114,14 @@ def load_panels(path: Path, symbols: list[str], end_exclusive: str) -> tuple[pd.
 
 
 def folds(n_dates: int, train: int, test: int, purge: int, embargo: int,
-          not_before: int = 0) -> list[tuple[slice, slice]]:
+          not_before: int = 0, *, exit_lag: int = 1) -> list[tuple[slice, slice]]:
     if min(train, test, purge) < 1 or embargo < 0:
         raise ValueError("train, test, and purge must be positive; embargo cannot be negative")
     windows = []
-    for start in range(max(train + purge + 1, not_before), n_dates - 1, test + embargo):
+    end = n_dates - exit_lag
+    for start in range(max(train + purge + 1, not_before), end, test + embargo):
         train_end = start - purge
-        stop = min(start + test, n_dates - 1)
+        stop = min(start + test, end)
         windows.append((slice(train_end - train, train_end), slice(start, stop)))
     return windows
 
@@ -228,6 +229,11 @@ def deflated_sharpe(net_returns: np.ndarray, trials: int, sharpe_dispersion: flo
     if n < 3 or np.std(net_returns) <= 1e-15:
         return None
     sr, skew, kurtosis = return_stats(net_returns)
+    return deflated_sharpe_stats(n, sr, skew, kurtosis, trials, sharpe_dispersion)
+
+
+def deflated_sharpe_stats(n: int, sr: float, skew: float, kurtosis: float,
+                          trials: int, sharpe_dispersion: float = 0.0) -> float | None:
     expected_max = 0.0
     if trials > 1:
         euler = 0.5772156649015329

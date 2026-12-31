@@ -51,6 +51,22 @@ python scripts/lab_daily.py
 
 **Research the reaction, not the race.** A free EOD feed will not beat colocated firms to headlines. Test slower reactions (e.g. post-earnings drift or reactions to material disclosures) against a price-only baseline. Separate published, observed, ingested, decision, and executable fill times. Deduplicate reposts, measure source latency/slippage and abstain on ambiguous or stale events. Compare forward paper results for the same decision window, with and without the event feature.
 
+### Darwin model tournament (zero-token, paper only)
+
+The **Darwin paper research** workflow runs one bounded generation each Saturday at 16:35 UTC, or on manual dispatch. It shares the daily lab's archive cache and serializes publication with the daily workflow. It does not call an LLM or submit orders. To run locally after refreshing the archive:
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python scripts/lab_darwin.py
+```
+
+The tournament borrows the Investor Arena's elite preservation and parent crossover, but tests distinct predictive models and does not read or change its generations or the Fleet. Genomes vary the estimator (logistic, gradient boosting, random forest, or momentum), feature subset, lookback, directional forecast horizon, entry threshold, exposure, position cap, and universe filter. Cash and daily SPY are reference baselines. Multi-day forecast horizons are **labels**, not multi-day holdings: candidate books enter the next open and flatten at that day's close, paying costs on both sides. Macro and event features are only candidates when the pre-vault archive has usable, timestamped coverage; revised FRED values and late-ingested articles cannot appear before their recorded availability. This can leave historical alternate-data coverage sparse.
+
+Each generation uses pre-vault purged walk-forward tests. Ranking uses cumulative-trial DSR less turnover, drawdown and complexity penalties; elites keep their existing results rather than being retested. Deterministically seeded tournament selection, crossover, mutation and immigrants propose new hashes. The top available slots get separate hypothetical $20 daily books. Only genuinely published and settled paper sessions count; no historical smoke runs qualify. The default decision freezes the first 40 settled sessions per candidate and requires positive net return, Sharpe of at least 0.5 and drawdown no worse than 15%, plus the configured research Sharpe and DSR gates. Books with insufficient post-vault feature history wait for warm-up.
+
+A forward qualifier can spend one one-shot attempt on the existing frozen two-year vault, at most one automatically per UTC month by default. Failed and interrupted attempts count. The workflow pushes reservations before evaluating; if branch protections block the push, evaluation stops. The vault fit uses only pre-vault training rows and does not learn from its holdout. No vault winner is authorized to trade. Set `darwin.vault_monthly_cap` to `0` before starting to disable automatic vault tests. Keep `journal/darwin/` and the shared `journal/vault.json` under version control: the protocol, lineage, reservations, results and retirements are not temporary. `data/lab/darwin.json` is the dashboard JSON feed, not a new UI. Freeze the protocol on the first run; a changed configuration requires a separate preregistered journal. Keep local smoke runs isolated, e.g. `--research-only --journal /separate/journal --summary /separate/darwin.json`.
+
+Historical rankings are not evidence of a trading edge. Repeated candidate testing spends vault independence; the archive's survivorship, timestamp coverage and adjusted-price limitations still apply. The tournament never promotes to broker execution.
+
 ---
 
 ### ?? Legacy Nostradamus V2 notes (historical reference only)
