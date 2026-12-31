@@ -67,6 +67,12 @@ A forward qualifier can spend one one-shot attempt on the existing frozen two-ye
 
 Historical rankings are not evidence of a trading edge. Repeated candidate testing spends vault independence; the archive's survivorship, timestamp coverage and adjusted-price limitations still apply. The tournament never promotes to broker execution.
 
+### Public dashboard on GitHub Pages
+
+Open [Treasure Droid](https://gandalf-the-shiz.github.io/Nostradamus/) for the published daily forecasts, paper books, and Darwin research. Configure **Settings → Pages → Source → GitHub Actions** to use the `Deploy to GitHub Pages` workflow. Successful daily and weekly lab workflows trigger a Pages rebuild from the latest `main`, including data committed with the Actions token. If a feed has not published yet, the dashboard shows that state instead of making backend calls. The legacy command center remains available via local `python scripts/serve.py`; it is not shipped in the public artifact.
+
+To preview the exact artifact at the project subpath, from the repo root run `preview=$(mktemp -d)`, then `python3 scripts/build_pages.py "$preview/Nostradamus"` and `python3 -m http.server 8000 --bind 127.0.0.1 --directory "$preview"`. Open `http://127.0.0.1:8000/Nostradamus/`.
+
 ---
 
 ### ?? Legacy Nostradamus V2 notes (historical reference only)
