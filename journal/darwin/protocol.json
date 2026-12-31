@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "settings": {
+    "symbols": [
+      "AAPL",
+      "AMZN",
+      "CAT",
+      "COST",
+      "CROX",
+      "F",
+      "IWM",
+      "JPM",
+      "META",
+      "MSFT",
+      "NVDA",
+      "PLTR",
+      "SOFI",
+      "SPY",
+      "UNH",
+      "XOM"
+    ],
+    "train_sessions": 504,
+    "test_sessions": 63,
+    "purge_sessions": 1,
+    "embargo_sessions": 1,
+    "commission_bps": 1,
+    "slippage_bps": 5,
+    "min_dsr": 0.95,
+    "min_net_sharpe": 0,
+    "seed": 1729,
+    "population": 24,
+    "elites": 4,
+    "immigrants": 3,
+    "forward_slots": 3,
+    "forward_sessions": 40,
+    "forward_min_sharpe": 0.5,
+    "forward_max_drawdown": 0.15,
+    "vault_monthly_cap": 1,
+    "turnover_penalty": 0.025,
+    "drawdown_penalty": 0.25,
+    "complexity_penalty": 0.015
+  },
+  "window": {
+    "start": "2024-12-31",
+    "end": "2026-12-31"
+  },
+  "research_only": false
+}
