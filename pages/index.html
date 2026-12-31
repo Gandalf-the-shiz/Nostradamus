@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1521">
+  <title>Treasure Droid | Market Research Lab</title>
+  <link rel="icon" href="./assets/treasure-droid-icon.png">
+  <link rel="stylesheet" href="./dashboard.css">
+  <script type="module" src="./dashboard.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><img src="./assets/treasure-droid-icon.png" alt="">Treasure Droid</a>
+    <nav aria-label="Dashboard sections">
+      <a href="#forecasts">Forecasts</a>
+      <a href="#paper">Paper books</a>
+      <a href="#darwin">Darwin</a>
+    </nav>
+    <span class="badge">Paper only</span>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <p class="eyebrow">Nostradamus / research lab</p>
+        <h1 id="title">Market Research Lab</h1>
+        <p>Next-session stock forecasts, simulated $20 portfolios, and an automated model tournament. No real orders.</p>
+      </div>
+      <div class="status" id="freshness" aria-live="polite">Checking the latest published data…</div>
+    </section>
+    <noscript><p class="notice">Enable JavaScript to view the published data tables. The <a href="./data/lab/paper.json">paper ledger</a> is also available as JSON.</p></noscript>
+    <section class="panel" id="forecasts" aria-labelledby="forecasts-title">
+      <div class="section-head">
+        <div><p class="eyebrow">01 / Direction</p><h2 id="forecasts-title">Next-session forecasts</h2></div>
+        <span class="tag">Predictor v3</span>
+      </div>
+      <p class="description">Probabilities and expected returns from the last published close to the next trading close.</p>
+      <div id="forecast-content" aria-live="polite">Loading forecasts…</div>
+    </section>
+    <section class="panel" id="paper" aria-labelledby="paper-title">
+      <div class="section-head">
+        <div><p class="eyebrow">02 / Forward paper</p><h2 id="paper-title">Paper equity vs SPY and cash</h2></div>
+        <span class="tag">$20 starting equity</span>
+      </div>
+      <p class="description">Simulated next-session open-to-close returns, after costs. SPY is simulated on the same schedule; cash is the flat reference.</p>
+      <div id="paper-content" aria-live="polite">Loading the paper ledger…</div>
+    </section>
+    <section class="panel" id="darwin" aria-labelledby="darwin-title">
+      <div class="section-head">
+        <div><p class="eyebrow">03 / Model selection</p><h2 id="darwin-title">Darwin tournament</h2></div>
+        <span class="tag">Weekly research</span>
+      </div>
+      <p class="description">Historical leaders are ranked after costs and a multiple-testing adjustment. This is not a forward return leaderboard.</p>
+      <div id="darwin-content" aria-live="polite">Loading Darwin results…</div>
+    </section>
+    <footer>For research only. Simulated results are not evidence of future performance.</footer>
+  </main>
+</body>
+</html>
